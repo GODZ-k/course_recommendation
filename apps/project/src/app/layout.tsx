@@ -3,6 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import Header from '@/components/header';
 import { cn } from '@/lib/utils';
+import AppProvider from '@/lib/Provider';
 
 export const metadata: Metadata = {
   title: 'Course Compass',
@@ -24,11 +25,13 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
+      <AppProvider>
       <body className={cn('font-body antialiased min-h-screen flex flex-col')}>
         <Header />
         <main className="flex-grow">{children}</main>
         <Toaster />
       </body>
+      </AppProvider>
     </html>
   );
 }

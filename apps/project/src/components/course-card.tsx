@@ -6,20 +6,28 @@ import { Button } from '@/components/ui/button';
 import { ArrowRight, BookOpen, Building2, CalendarDays, DollarSign, Globe } from 'lucide-react';
 
 interface CourseCardProps {
+  isRecommended?: boolean;
   course: Course;
 }
 
-export default function CourseCard({ course }: CourseCardProps) {
+export default function CourseCard({ course , isRecommended=false }: CourseCardProps) {
+  console.log("df",course)
   return (
     <Card className="flex flex-col h-full overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
+    
+      {isRecommended && (
+        <div className="absolute top-2 right-2 bg-yellow-400 text-yellow-900 px-2 py-1 rounded-full text-xs font-medium">
+          AI Recommended
+        </div>
+      )}
       <CardHeader>
         <CardTitle className="font-headline text-xl leading-tight">
-          <Link href={course.courseUrl} className="hover:text-accent transition-colors">
-            {course.courseName}
-          </Link>
+          <div className="hover:text-accent transition-colors">
+            {course.title}
+          </div>
         </CardTitle>
         <CardDescription className="flex items-center gap-2 pt-1">
-          <Building2 className="h-4 w-4" /> {course.universityName}
+           {course.description}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex-grow space-y-4">
@@ -27,30 +35,11 @@ export default function CourseCard({ course }: CourseCardProps) {
           {course.overviewDescription}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">{course.courseLevel}</Badge>
-          <Badge variant="secondary">{course.durationMonths} months</Badge>
-          <Badge variant="secondary">{course.languageOfInstruction}</Badge>
-        </div>
-        <div className="space-y-2 text-sm">
-           <div className="flex items-center gap-2">
-            <DollarSign className="h-4 w-4 text-accent" />
-            <span>
-              <span className="font-semibold">{course.firstYearTuitionFee.toLocaleString()} {course.tuitionFeeCurrency}</span> / year
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 text-accent" />
-            <span>Int'l Deadline: {new Date(course.internationalApplicationDeadline).toLocaleDateString('en-US')}</span>
-          </div>
+          <Badge variant="secondary">{course.instructor}</Badge>
+          <Badge variant="secondary">{course.duration}</Badge>
+          <Badge variant="secondary">{course.category}</Badge>
         </div>
       </CardContent>
-      <CardFooter className="bg-muted/50 p-4">
-        <Button asChild className="w-full" variant="outline">
-          <Link href={course.courseUrl}>
-            View Details <ArrowRight className="ml-2 h-4 w-4" />
-          </Link>
-        </Button>
-      </CardFooter>
     </Card>
   );
 }

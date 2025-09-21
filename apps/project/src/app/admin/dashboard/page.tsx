@@ -1,190 +1,199 @@
 'use client';
 
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { useToast } from '@/hooks/use-toast';
-import { Upload, FileText, Building2, CheckCircle, Download } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { authAPI, type User } from '@/lib/api/auth';
+import { courseAPI, type Course } from '@/lib/api/courses';
+import { 
+  BookOpen, 
+  LogOut, 
+  FileText,
+  Users
+} from 'lucide-react';
 
-function UploadCard({ title, description, onUpload, onDownloadTemplate }: { title: string, description: string, onUpload: (file: File) => void, onDownloadTemplate?: () => void }) {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const { toast } = useToast();
+export default function AdminDashboard() {
+  const [user, setUser] = useState<User | null>(null);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      const file = event.target.files[0];
-      if (file.type === 'text/csv') {
-        setSelectedFile(file);
-      } else {
-        toast({
-          variant: 'destructive',
-          title: 'Invalid File Type',
-          description: 'Please select a .csv file.',
-        });
-        setSelectedFile(null);
-        event.target.value = '';
+  useEffect(() => {
+    checkAuth();
+    loadCourses();
+  }, []);
+
+  const checkAuth = async () => {
+    try {
+      if (!authAPI.isAuthenticated()) {
+        router.push('/admin/login');
+        return;
       }
+
+      const userData = await authAPI.getProfile();
+      if (userData.role !== 'ADMIN') {
+        router.push('/admin/login');
+        return;
+      }
+      setUser(userData);
+    } catch (err) {
+      router.push('/admin/login');
     }
   };
 
-  const handleUpload = () => {
-    if (selectedFile) {
-      setIsUploading(true);
-      // Simulate upload process
-      setTimeout(() => {
-        onUpload(selectedFile);
-        setIsUploading(false);
-        setSelectedFile(null);
-        // Reset file input
-        const fileInput = document.getElementById(`file-upload-${title}`) as HTMLInputElement;
-        if(fileInput) fileInput.value = '';
-      }, 1500);
+  const loadCourses = async () => {
+    try {
+      const response = await courseAPI.getAllCourses();
+      setCourses(response.courses);
+    } catch (err) {
+      console.error('Failed to load courses:', err);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex justify-between items-start gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2 font-headline text-2xl">
-              {title === 'Universities' ? <Building2 className="text-accent"/> : <FileText className="text-accent"/>}
-              {title} Data
-            </CardTitle>
-            <CardDescription>{description}</CardDescription>
-          </div>
-          {onDownloadTemplate && (
-            <Button variant="outline" size="sm" onClick={onDownloadTemplate}>
-              <Download className="mr-2 h-4 w-4" />
-              Template
-            </Button>
-          )}
+  const handleLogout = async () => {
+    await authAPI.logout();
+    router.push('/admin/login');
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-gray-900 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading dashboard...</p>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <Input 
-            id={`file-upload-${title}`} 
-            type="file" 
-            accept=".csv" 
-            onChange={handleFileChange} 
-            disabled={isUploading}
-            className="file:text-primary file:font-semibold"
-        />
-        {selectedFile && <p className="text-sm text-muted-foreground">Selected file: {selectedFile.name}</p>}
-        <Button onClick={handleUpload} disabled={!selectedFile || isUploading} className="w-full">
-          {isUploading ? (
-            'Uploading...'
-          ) : (
-            <>
-              <Upload className="mr-2 h-4 w-4" /> Upload CSV
-            </>
-          )}
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-export default function AdminDashboardPage() {
-  const { toast } = useToast();
-
-  const handleUniversityUpload = (file: File) => {
-    toast({
-      title: <div className="flex items-center gap-2"><CheckCircle className="text-green-500" /> Success</div>,
-      description: `University data from "${file.name}" uploaded successfully.`,
-    });
-    // In a real app, you would process the file here
-  };
-
-  const handleCourseUpload = (file: File) => {
-    toast({
-      title: <div className="flex items-center gap-2"><CheckCircle className="text-green-500" /> Success</div>,
-      description: `Course data from "${file.name}" uploaded successfully.`,
-    });
-     // In a real app, you would process the file here
-  };
-
-  const handleUniversityTemplateDownload = () => {
-    const headers = [
-      "University Name", "Unique Code", "Image URL", "Location (City, Country)",
-      "Full Address", "Established Year", "Type", "Partner University (Yes/No)",
-      "Description", "Long Description", "Official Website", "Email", "Contact Number",
-      "Application Fee Waived (Yes/No)", "US News & World Report", "QS Ranking",
-      "THE (Times Higher Education)", "ARWU (Shanghai Ranking)", "Our Ranking",
-      "Fields of Study (comma-separated)", "Program Offerings (IDs) (comma-separated IDs)",
-      "Tuition Fees Min", "Tuition Fees Max", "Tuition Fees Currency",
-      "Tuition Fees Notes", "Admission Requirements (use \"\" for multiline)",
-      "Campus Life (use \"\" for multiline)"
-    ];
-    const csvHeader = headers.map(header => `"${header.replace(/"/g, '""')}"`).join(',');
-    const blob = new Blob([csvHeader], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement("a");
-    if (link.download !== undefined) {
-      const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute("download", "university_template.csv");
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }
-  };
-
-  const handleCourseTemplateDownload = () => {
-    const headers = [
-      "Unique ID", "Course Name", "Course Code", "University Code", "University Name",
-      "Department/School", "Discipline/Major", "Specialization", "Course Level",
-      "Overview/Description", "Summary", "Prerequisites (comma-separated)",
-      "Learning Outcomes (comma-separated)", "Teaching Methodology",
-      "Assessment Methods (comma-separated)", "Credits", "Duration (Months)",
-      "Language of Instruction", "Syllabus URL", "Keywords (comma-separated)",
-      "Professor Name", "Professor Email", "Office Location",
-      "Open for Intake (Year/Semester)", "Admission Open Years", "Attendance Type",
-      "1st Year Tuition Fee", "Total Tuition Fee", "Tuition Fee Currency",
-      "Application Fee Amount", "Application Fee Currency", "Application Fee Waived (Yes/No)",
-      "Required Application Materials", "12th Grade Requirement", "Undergraduate Degree Requirement",
-      "Minimum IELTS Score", "Minimum TOEFL Score", "Minimum PTE Score",
-      "Minimum Duolingo Score", "Minimum Cambridge English Score", "Other English Tests Accepted",
-      "GRE Required (Yes/No)", "GRE Score", "GMAT Required (Yes/No)", "GMAT Score",
-      "SAT Required (Yes/No)", "SAT Score", "ACT Required (Yes/No)", "ACT Score",
-      "Waiver Options", "Partner Course (Yes/No)", "FT Ranking 2024", "Acceptance Rate",
-      "Domestic Application Deadline", "International Application Deadline", "Course URL"
-    ];
-    const csvHeader = headers.map(header => `"${header.replace(/"/g, '""')}"`).join(',');
-    const blob = new Blob([csvHeader], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement("a");
-    if (link.download !== undefined) {
-      const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute("download", "course_template.csv");
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }
-  };
+      </div>
+    );
+  }
 
   return (
-    <div className="container mx-auto py-12 px-4">
-      <h1 className="font-headline text-4xl font-bold mb-2 text-primary">Admin Dashboard</h1>
-      <p className="text-muted-foreground mb-8">Manage university and course data from here.</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <UploadCard
-          title="Universities"
-          description="Upload a CSV file with university information."
-          onUpload={handleUniversityUpload}
-          onDownloadTemplate={handleUniversityTemplateDownload}
-        />
-        <UploadCard
-          title="Courses"
-          description="Upload a CSV file with course information."
-          onUpload={handleCourseUpload}
-          onDownloadTemplate={handleCourseTemplateDownload}
-        />
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white shadow">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center py-6">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+              <p className="text-gray-600">Welcome back, {user?.fullName}</p>
+            </div>
+            <Button onClick={handleLogout} variant="outline">
+              <LogOut className="h-4 w-4 mr-2" />
+              Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="courses">Courses</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Courses</CardTitle>
+                  <BookOpen className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{courses.length}</div>
+                  <p className="text-xs text-muted-foreground">
+                    Available courses in the system
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Categories</CardTitle>
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">
+                    {new Set(courses.map(c => c.category)).size}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Unique course categories
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Instructors</CardTitle>
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">
+                    {new Set(courses.map(c => c.instructor)).size}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Active instructors
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent Courses</CardTitle>
+                <CardDescription>
+                  Latest courses added to the system
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {courses.slice(0, 5).map((course) => (
+                    <div key={course._id} className="flex items-center justify-between p-4 border rounded-lg">
+                      <div>
+                        <h3 className="font-medium">{course.title}</h3>
+                        <p className="text-sm text-gray-600">{course.category} • {course.instructor}</p>
+                      </div>
+                      <span className="text-sm text-gray-500">{course.duration}</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="courses" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>All Courses</CardTitle>
+                <CardDescription>
+                  Manage existing courses in the system
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {courses.map((course) => (
+                    <div key={course._id} className="p-4 border rounded-lg">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h3 className="font-medium">{course.title}</h3>
+                          <p className="text-sm text-gray-600 mt-1">{course.description}</p>
+                          <div className="flex gap-4 mt-2 text-xs text-gray-500">
+                            <span>Category: {course.category}</span>
+                            <span>Instructor: {course.instructor}</span>
+                            <span>Duration: {course.duration}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
